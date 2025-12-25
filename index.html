@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Personal Narrative Writing Game</title>
+
+<style>
+body{
+  font-family:Arial, sans-serif;
+  background:#eef5ff;
+  margin:0;
+}
+.container{
+  display:flex;
+  gap:20px;
+  max-width:1200px;
+  margin:auto;
+  padding:20px;
+}
+.card{
+  background:white;
+  padding:15px;
+  border-radius:10px;
+  box-shadow:0 2px 6px #bbb;
+}
+.left{width:55%}
+.right{width:45%}
+.choice{
+  background:#e0ebff;
+  padding:8px;
+  margin:5px 0;
+  border-radius:6px;
+  cursor:pointer;
+}
+.choice:hover{background:#c7dbff}
+textarea{
+  width:100%;
+  height:60px;
+  margin-top:8px;
+}
+button{
+  padding:8px 14px;
+  background:#2563eb;
+  color:white;
+  border:none;
+  border-radius:6px;
+  margin:5px 5px 0 0;
+  cursor:pointer;
+}
+button:hover{background:#1e40af}
+.example{
+  background:#f1f6ff;
+  border-left:5px solid #2563eb;
+  padding:8px;
+  margin-bottom:8px;
+}
+.story p{margin:6px 0}
+.hidden{display:none}
+.highlight{background:yellow}
+.controls{
+  margin-top:10px;
+  padding:8px;
+  background:#f3f6ff;
+  border-radius:6px;
+}
+#reading{
+  max-width:900px;
+  margin:40px auto;
+}
+</style>
+</head>
+
+<body>
+
+<!-- GAME -->
+<div class="container" id="gameContainer">
+
+<div class="card left">
+<h2 id="partTitle"></h2>
+<div class="example" id="teacherNote"></div>
+
+<div id="choices"></div>
+
+<textarea id="studentInput" placeholder="Edit or write your own sentence"></textarea>
+
+<div class="controls">
+🎧 Voice:
+<select id="voiceType">
+<option value="female">Female</option>
+<option value="male">Male</option>
+</select>
+
+🐢 Speed:
+<select id="speed">
+<option value="0.7">Slow</option>
+<option value="1">Normal</option>
+</select>
+</div>
+
+<button onclick="saveSentence()">Save sentence</button>
+<button onclick="readSentence()">🔊 Read sentence</button>
+<button onclick="nextPart()">Next part</button>
+<button onclick="readStory()">📖 Read My Story</button>
+</div>
+
+<div class="card right story">
+<h3>📝 My Personal Narrative</h3>
+<div id="storyText"></div>
+</div>
+
+</div>
+
+<!-- FINAL READING -->
+<div id="reading" class="card hidden">
+<h2 id="finalTitle"></h2>
+<p id="finalStory" style="font-size:18px;line-height:1.8"></p>
+<button onclick="readFullStory()">🔊 Read Full Story Aloud</button>
+<button onclick="goBack()">⬅ Back</button>
+</div>
+
+<script>
+let part=0;
+let story=[];
+let voices=[];
+
+speechSynthesis.onvoiceschanged=()=>voices=speechSynthesis.getVoices();
+
+const parts=[
+{title:"Title",note:"Write a strong title that shows a problem.",
+examples:["A Terrible Day at the Beach","Lost in the Mountains","An Unexpected Problem"]},
+{title:"Opening (Place + Time)",note:"Tell where and when.",
+examples:["Last summer, I went to the beach with my family.","One morning, I visited the mountains."]},
+{title:"As I Arrived",note:"Describe the place.",
+examples:["As I arrived, the beach was sunny and beautiful.","As I arrived, the mountains were quiet."]},
+{title:"First",note:"What happened first?",
+examples:["First, I played near the water.","First, I explored the area."]},
+{title:"Then / After That",note:"Continue the events.",
+examples:["Then, I laughed and had fun.","After that, I walked happily."]},
+{title:"Feelings Before the Problem",note:"How did you feel?",
+examples:["I felt happy and relaxed.","I was enjoying every moment."]},
+{title:"The Problem",note:"Mention the problem using Suddenly.",
+examples:["Suddenly, I felt a sharp pain.","All of a sudden, I was lost."]},
+{title:"Feelings During the Problem",note:"How did you feel?",
+examples:["I felt scared and worried.","I was nervous and afraid."]},
+{title:"Solution",note:"Explain how it was solved.",
+examples:["First, my family helped me.","Then, everything became better."]},
+{title:"Lesson Learned",note:"What did you learn?",
+examples:["I learned to be more careful.","I learned to ask for help."]}
+];
+
+function loadPart(){
+let p=parts[part];
+partTitle.innerText=p.title;
+teacherNote.innerText=p.note;
+choices.innerHTML="";
+p.examples.forEach(e=>{
+let d=document.createElement("div");
+d.className="choice";
+d.innerText=e;
+d.onclick=()=>studentInput.value=e;
+choices.appendChild(d);
+});
+studentInput.value="";
+}
+
+function saveSentence(){
+if(studentInput.value){
+story[part]=studentInput.value;
+renderStory();
+}
+}
+
+function nextPart(){
+if(part<parts.length-1){part++;loadPart();}
+}
+
+function renderStory(){
+storyText.innerHTML="";
+story.forEach((s,i)=>{
+let p=document.createElement("p");
+p.innerHTML="<strong>"+parts[i].title+":</strong> "+s;
+storyText.appendChild(p);
+});
+}
+
+/* 🔊 SPEECH WITH HIGHLIGHT */
+function speakText(text, element){
+speechSynthesis.cancel();
+let words=text.split(" ");
+element.innerHTML="";
+words.forEach(w=>{
+let span=document.createElement("span");
+span.innerText=w+" ";
+element.appendChild(span);
+});
+
+let u=new SpeechSynthesisUtterance(text);
+u.rate=parseFloat(speed.value);
+u.voice=voices.find(v=>voiceType.value==="male"?v.name.toLowerCase().includes("male"):v.name.toLowerCase().includes("female"))||voices[0];
+
+let index=0;
+u.onboundary=e=>{
+if(e.name==="word" && index<element.children.length){
+element.children[index].classList.add("highlight");
+if(index>0) element.children[index-1].classList.remove("highlight");
+index++;
+}
+};
+speechSynthesis.speak(u);
+}
+
+function readSentence(){
+if(studentInput.value){
+let temp=document.createElement("p");
+temp.innerText=studentInput.value;
+document.body.appendChild(temp);
+speakText(studentInput.value,temp);
+}
+}
+
+function readStory(){
+gameContainer.style.display="none";
+reading.classList.remove("hidden");
+finalTitle.innerText=story[0]||"";
+finalStory.innerText=story.slice(1).join(" ");
+}
+
+function readFullStory(){
+speakText(finalTitle.innerText+" "+finalStory.innerText,finalStory);
+}
+
+function goBack(){
+reading.classList.add("hidden");
+gameContainer.style.display="flex";
+}
+
+loadPart();
+</script>
+
+</body>
+</html>
